@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "abd0visuals",
+  "version": "1.0.0",
+  "name": "0Abd0 Visuals",
+  "description": "Visuelle Effekte mit Designs",
+  "environment": "client",
+  "entrypoints": { "client": ["de.abd0.visuals.Visuals"] },
+  "mixins": ["abd0visuals.mixins.json"],
+  "depends": { "minecraft": "1.21.11", "fabricloader": ">=0.18.1", "fabric-api": "*" }
+}
