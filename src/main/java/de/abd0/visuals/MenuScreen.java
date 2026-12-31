@@ -35,6 +35,39 @@ public class MenuScreen extends Screen {
         int w = Math.max(1, width), h = Math.max(1, height);
         int bg = Config.background;
         if (bg == 9) return;
+        base(c, bg, t, w, h, main, second);
+        scenery(c, t, w, h);
+    }
+
+    private void scenery(DrawContext c, long t, int w, int h) {
+        int mx = w - 60, my = 36;
+        for (int r = 22; r > 14; r -= 2) disc(c, mx, my, r, 0x18000000 | Config.design.second);
+        disc(c, mx, my, 14, 0xFFF4F0DC);
+        disc(c, mx - 4, my - 3, 3, 0xFFCFCBB8);
+        disc(c, mx + 5, my + 5, 2, 0xFFCFCBB8);
+        for (int i = 0; i < 70; i++) {
+            int a = 80 + (int) (175 * Math.abs(Math.sin((t + i * 17) / 18.0)));
+            int sx = (i * 131 + 7) % w, sy = (i * 71) % Math.max(1, h * 2 / 3);
+            c.fill(sx, sy, sx + 1, sy + 1, a << 24 | 0xFFFFFF);
+        }
+        for (int x = 0; x < w; x += 4) {
+            int far = h - 60 - (int) (Math.sin(x / 70.0) * 22 + Math.sin(x / 23.0) * 7);
+            c.fill(x, far, x + 4, h, 0xC0141028);
+            int near = h - 30 - (int) (Math.sin(x / 45.0 + 2) * 14 + Math.sin(x / 13.0) * 4);
+            c.fill(x, near, x + 4, h, 0xFF08060F);
+            c.fill(x, near, x + 4, near + 2, 0xFF000000 | Config.design.main);
+        }
+        c.fillGradient(0, 0, w, 40, 0xA0000000, 0);
+    }
+
+    private static void disc(DrawContext c, int x, int y, int r, int color) {
+        for (int dy = -r; dy <= r; dy++) {
+            int dx = (int) Math.sqrt(r * r - dy * dy);
+            c.fill(x - dx, y + dy, x + dx + 1, y + dy + 1, color);
+        }
+    }
+
+    private void base(DrawContext c, int bg, long t, int w, int h, int main, int second) {
         if (bg == 0) {
             c.fillGradient(0, 0, width, height, 0xD0000000 | Config.design.main, 0xF0000000 | Config.design.sky);
             return;
@@ -103,18 +136,165 @@ public class MenuScreen extends Screen {
             button(c, mouseX, mouseY, tx(0), bottom(), col(), "Design: " + Config.design.label);
             button(c, mouseX, mouseY, tx(1), bottom(), col(), "Hintergrund: " + Config.BACKGROUNDS[Config.background]);
         } else {
-            String[] lines = {
-                    "Effekt: " + (edit.on ? "§aAN" : "§cAUS"),
-                    "Aussehen: " + edit.styles[edit.style],
-                    "Farbe: " + Config.COLORS[edit.color],
-                    "Größe: " + Config.SIZES[edit.size],
-                    "Tempo: " + Config.SPEEDS[edit.speed]
-            };
-            for (int i = 0; i < lines.length; i++) button(c, mouseX, mouseY, x + 40, ty(i * 2), pw() - 80, lines[i]);
-            c.fill(x + 16, ty(4), x + 30, ty(4) + 14, 0xFF000000 | edit.rgb(false));
-            c.drawCenteredTextWithShadow(textRenderer, "Linksklick: weiter, Rechtsklick: zurück", width / 2, ty(10) + 2, 0xFF8888AA);
-            button(c, mouseX, mouseY, x + 40, bottom(), pw() - 80, "Fertig");
+            int rx = x + 160, rw = pw() - 170;
+            preview(c, edit, edit.style, edit.color, x + 10, y + 28, 142, ph() - 60);
+            if (edit == Fx.SKY) {
+                for (int i = 0; i < Config.COLORS.length; i++) {
+                    card(c, mouseX, mouseY, cardX(i, 4), skyY(i), rw / 4 - 4, 38, edit.style, i, Config.COLORS[i], i == edit.color);
+                }
+            } else {
+                for (int i = 0; i < edit.styles.length; i++) {
+                    card(c, mouseX, mouseY, cardX(i, 3), y + 28 + (i / 3) * 50, rw / 3 - 4, 47, i, edit.color, edit.styles[i], i == edit.style);
+                }
+                int sw = rw / 12, keep = edit.color;
+                for (int i = 0; i < 12; i++) {
+                    edit.color = i;
+                    if (i == keep) c.fill(rx + i * sw - 1, y + 130, rx + i * sw + sw - 1, y + 148, 0xFFFFFFFF);
+                    c.fill(rx + i * sw, y + 131, rx + i * sw + sw - 2, y + 147, 0xFF000000 | edit.rgb(false));
+                }
+                edit.color = keep;
+            }
+            int half = rw / 2 - 2;
+            button(c, mouseX, mouseY, rx, y + 154, half, edit == Fx.SKY ? "Art: " + edit.styles[edit.style] : "Größe: " + Config.SIZES[edit.size]);
+            button(c, mouseX, mouseY, rx + half + 4, y + 154, half, "Tempo: " + Config.SPEEDS[edit.speed]);
+            button(c, mouseX, mouseY, x + 10, bottom(), 142, "Effekt: " + (edit.on ? "§aAN" : "§cAUS"));
+            button(c, mouseX, mouseY, rx, bottom(), rw, "Fertig");
         }
+    }
+
+    private int cardX(int i, int cols) { return left() + 160 + (i % cols) * ((pw() - 170) / cols); }
+    private int skyY(int i) { return top() + 28 + (i / 4) * 41; }
+
+    private void card(DrawContext c, int mx, int my, int x, int y, int w, int h, int style, int color, String name, boolean chosen) {
+        boolean hover = in(mx, my, x, y, w, h);
+        c.fill(x - 1, y - 1, x + w + 1, y + h + 1, chosen ? 0xFFFFFFFF : hover ? 0xFF000000 | Config.design.main : 0xFF2A2A3A);
+        preview(c, edit, style, color, x, y, w, h);
+        c.fill(x, y + h - 11, x + w, y + h, 0xB0000000);
+        c.drawCenteredTextWithShadow(textRenderer, name, x + w / 2, y + h - 9, 0xFFFFFFFF);
+    }
+
+    /** Gezeichnetes Beispielbild: Himmel, Boden, Figur und Effekt. */
+    private void preview(DrawContext c, Fx f, int style, int color, int x, int y, int w, int h) {
+        int keep = f.color;
+        f.color = color;
+        int a = 0xFF000000 | f.rgb(false), b = 0xFF000000 | f.rgb(true);
+        f.color = keep;
+        double t = System.currentTimeMillis() / 600.0 * f.rate();
+        int cx = x + w / 2, ground = y + h - h / 5, u = Math.max(1, h / 40);
+        c.enableScissor(x, y, x + w, y + h);
+        int sky = f == Fx.SKY ? a : 0xFF101830;
+        if (f == Fx.SKY && style == 1) {
+            double k = 0.65 + 0.35 * Math.sin(t);
+            sky = 0xFF000000 | (int) ((a >> 16 & 255) * k) << 16 | (int) ((a >> 8 & 255) * k) << 8 | (int) ((a & 255) * k);
+        }
+        c.fillGradient(x, y, x + w, ground, sky, f == Fx.SKY ? sky : 0xFF283458);
+        c.fill(x + w / 8, y + h / 8, x + w / 8 + u * 9, y + h / 8 + u * 2, 0x90FFFFFF);
+        c.fill(x, ground, x + w, ground + u * 2, 0xFF4C9A3A);
+        c.fill(x, ground + u * 2, x + w, y + h, 0xFF6B4A2E);
+        c.fill(cx - u * 2, ground - u * 16, cx + u * 2, ground - u * 12, 0xFFD8A880);
+        c.fill(cx - u * 3, ground - u * 12, cx + u * 3, ground - u * 5, 0xFF3060B0);
+        c.fill(cx - u * 2, ground - u * 5, cx + u * 2, ground, 0xFF252550);
+        int s = f.size + 1;
+        switch (f) {
+            case AURA -> {
+                for (int i = 0; i < 20; i++) {
+                    double g = Math.PI * 2 * i / 20 + t;
+                    int lift = style == 2 ? (int) (Math.sin(g * 3) * u * 3) + u * 3 : 0;
+                    dot(c, cx + (int) (Math.cos(g) * u * 9), ground + (int) (Math.sin(g) * u * 2) - lift, s, i % 2 == 0 ? a : b);
+                    if (style == 1) dot(c, cx + (int) (Math.cos(g) * u * 6), ground - u * 8 + (int) (Math.sin(g) * u * 2), s, b);
+                }
+            }
+            case CRYSTALS -> {
+                int n = new int[]{3, 5, 8}[style];
+                for (int i = 0; i < n; i++) {
+                    double g = Math.PI * 2 * i / n + t;
+                    int px = cx + (int) (Math.cos(g) * u * 11), py = ground - u * 9 + (int) (Math.sin(g) * u * 3);
+                    for (int k = -s - 1; k <= s + 1; k++) {
+                        int half = (s + 2 - Math.abs(k)) / 2;
+                        c.fill(px - half, py + k, px + half + 1, py + k + 1, k < 0 ? b : a);
+                    }
+                }
+            }
+            case HALO -> {
+                for (int i = 0; i < 14; i++) {
+                    double g = Math.PI * 2 * i / 14 + t;
+                    int lift = style == 1 && i % 2 == 0 ? u * 2 : 0;
+                    dot(c, cx + (int) (Math.cos(g) * u * 4), ground - u * 18 + (int) (Math.sin(g) * u) - lift, s, b);
+                }
+            }
+            case WINGS -> {
+                for (int i = 1; i <= 9; i++) {
+                    int up = (int) (Math.sin(i * 0.33) * u * 6 + Math.sin(t) * i * u * 0.3);
+                    int drop = style == 0 ? i * u / 2 + u : (i % 3) * u * 2 + u;
+                    for (int side = -1; side <= 1; side += 2) {
+                        int px = cx + side * (u * 3 + i * u);
+                        c.fill(px, ground - u * 10 - up, px + u, ground - u * 10 - up + drop, a);
+                        dot(c, px, ground - u * 10 - up, s, b);
+                    }
+                }
+            }
+            case SPIRAL -> {
+                int arms = style == 0 ? 2 : 4;
+                for (int i = 0; i < 24; i++) {
+                    double g = i * 0.5 + t;
+                    for (int k = 0; k < arms; k += 2) {
+                        int dx = (int) (Math.cos(g) * u * 8) * (k == 0 ? 1 : -1);
+                        dot(c, cx + dx, ground - i * u * 2 / 3, s, k == 0 ? a : b);
+                    }
+                }
+            }
+            case TRAIL -> {
+                int[] col = {a, 0xFFFF8020, 0xFFFF3050, 0xFFFFFFFF, 0xFF30D8E8, 0xFF60E060};
+                for (int i = 0; i < 12; i++) {
+                    int px = cx - u * 4 - i * u * 2, py = ground - u * 4 + (int) (Math.sin(t * 3 + i) * u * 2);
+                    icon(c, px, py, s, style == 0 && i % 2 == 0 ? b : col[style], style == 2);
+                }
+            }
+            case JUMP -> {
+                double r = (t % 3) / 3 * u * 14;
+                for (int i = 0; i < 24; i++) {
+                    double g = Math.PI * 2 * i / 24;
+                    int col = style == 0 ? 0xFFFFFFFF : style == 1 ? 0xFFFF8020 : i % 2 == 0 ? a : b;
+                    dot(c, cx + (int) (Math.cos(g) * r), ground + (int) (Math.sin(g) * r / 4), s, col);
+                }
+            }
+            case SNOW, HEARTS, STARS -> {
+                for (int i = 0; i < 24; i++) {
+                    int px = x + (i * 47 + 11) % Math.max(1, w);
+                    int py = y + (int) ((i * 29 + t * 8) % Math.max(1, h));
+                    int col = f == Fx.SNOW ? new int[]{0xFFFFFFFF, 0xFFFFA8D0, 0xFF999999}[style]
+                            : f == Fx.HEARTS ? new int[]{0xFFFF3050, 0xFF50E0FF, 0xFF50E050}[style]
+                            : style == 0 ? 0xFFFFFFFF : style == 1 ? 0xFF80D0FF : i % 2 == 0 ? a : b;
+                    icon(c, px, py, s, col, f == Fx.HEARTS && style == 0);
+                }
+            }
+            case HUD -> {
+                if (style != 2) c.fill(x + 3, y + 3, x + w - 3, y + 15, 0xC0000000);
+                if (style == 0) c.fill(x + 3, y + 3, x + 5, y + 15, a);
+                if (style == 1) {
+                    c.fill(x + 3, y + 3, x + w - 3, y + 4, a);
+                    c.fill(x + 3, y + 14, x + w - 3, y + 15, a);
+                }
+                c.drawTextWithShadow(textRenderer, "144 FPS", x + 8, y + 5, b);
+            }
+            default -> { }
+        }
+        c.disableScissor();
+    }
+
+    private static void dot(DrawContext c, int x, int y, int s, int color) {
+        c.fill(x, y, x + s, y + s, color);
+    }
+
+    private static void icon(DrawContext c, int x, int y, int s, int color, boolean heart) {
+        if (!heart) {
+            dot(c, x, y, s, color);
+            return;
+        }
+        c.fill(x, y, x + s, y + s, color);
+        c.fill(x + s + 1, y, x + 2 * s + 1, y + s, color);
+        c.fill(x, y + s, x + 2 * s + 1, y + s + 1, color);
+        c.fill(x + s / 2 + 1, y + s + 1, x + s + s / 2 + 1, y + s * 2, color);
     }
 
     private void button(DrawContext c, int mx, int my, int x, int y, int w, String label) {
@@ -144,16 +324,27 @@ public class MenuScreen extends Screen {
                 return true;
             }
         } else {
-            for (int i = 0; i < 5; i++) {
-                if (!in(mx, my, left() + 40, ty(i * 2), pw() - 80, 18)) continue;
-                if (i == 0) edit.on = !edit.on;
-                if (i == 1) edit.style = Math.floorMod(edit.style + d, edit.styles.length);
-                if (i == 2) edit.color = Math.floorMod(edit.color + d, Config.COLORS.length);
-                if (i == 3) edit.size = Math.floorMod(edit.size + d, Config.SIZES.length);
-                if (i == 4) edit.speed = Math.floorMod(edit.speed + d, Config.SPEEDS.length);
+            int rx = left() + 160, rw = pw() - 170, half = rw / 2 - 2;
+            if (edit == Fx.SKY) {
+                for (int i = 0; i < Config.COLORS.length; i++) {
+                    if (in(mx, my, cardX(i, 4), skyY(i), rw / 4 - 4, 38)) { edit.color = i; return true; }
+                }
+            } else {
+                for (int i = 0; i < edit.styles.length; i++) {
+                    if (in(mx, my, cardX(i, 3), top() + 28 + (i / 3) * 50, rw / 3 - 4, 47)) { edit.style = i; return true; }
+                }
+                for (int i = 0; i < 12; i++) {
+                    if (in(mx, my, rx + i * (rw / 12), top() + 131, rw / 12, 16)) { edit.color = i; return true; }
+                }
+            }
+            if (in(mx, my, rx, top() + 154, half, 18)) {
+                if (edit == Fx.SKY) edit.style = Math.floorMod(edit.style + d, edit.styles.length);
+                else edit.size = Math.floorMod(edit.size + d, Config.SIZES.length);
                 return true;
             }
-            if (in(mx, my, left() + 40, bottom(), pw() - 80, 18)) { edit = null; return true; }
+            if (in(mx, my, rx + half + 4, top() + 154, half, 18)) { edit.speed = Math.floorMod(edit.speed + d, Config.SPEEDS.length); return true; }
+            if (in(mx, my, left() + 10, bottom(), 142, 18)) { edit.on = !edit.on; return true; }
+            if (in(mx, my, rx, bottom(), rw, 18)) { edit = null; return true; }
         }
         return super.mouseClicked(click, doubled);
     }
