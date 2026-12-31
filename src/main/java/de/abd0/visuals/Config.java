@@ -26,7 +26,7 @@ public class Config {
     public static final String[] BACKGROUNDS = {"Verlauf", "Dunkel", "Sterne", "Schnee", "Matrix", "Wellen", "Blasen", "Gitter", "Regenbogen", "Durchsichtig"};
 
     public enum Fx {
-        SKY("Himmel", true, "Fest", "Pulsierend"),
+        SKY("Himmel", true, "Blauer Tag", "Wolkig", "Abendrot", "Nacht", "Galaxie", "Polarlicht"),
         AURA("Aura-Ring", true, "Ring", "Doppelring", "Welle"),
         CRYSTALS("Kristalle", true, "3 Stück", "5 Stück", "8 Stück"),
         JUMP("Sprung-Kreis", true, "Funken", "Flammen", "Farbkreis"),
@@ -47,7 +47,7 @@ public class Config {
 
         public int rgb(boolean second) {
             if (color == 0) {
-                if (this == SKY) return design.sky;
+                if (this == SKY) return 0xFFFFFF;
                 return second ? design.second : design.main;
             }
             if (color == COLORS.length - 1) {

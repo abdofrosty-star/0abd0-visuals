@@ -164,11 +164,7 @@ public class MenuScreen extends Screen {
             if (client != null && client.player != null) {
                 InventoryScreen.drawEntity(c, x + 46, y + 40, x + 116, y + ph() - 36, (ph() - 60) / 3, 0.0625f, mouseX, mouseY, client.player);
             }
-            if (edit == Fx.SKY) {
-                for (int i = 0; i < Config.COLORS.length; i++) {
-                    card(c, mouseX, mouseY, cardX(i, 4), skyY(i), rw / 4 - 4, 38, edit.style, i, Config.COLORS[i], i == edit.color);
-                }
-            } else {
+            {
                 for (int i = 0; i < edit.styles.length; i++) {
                     card(c, mouseX, mouseY, cardX(i, 3), y + 28 + (i / 3) * 50, rw / 3 - 4, 47, i, edit.color, edit.styles[i], i == edit.style);
                 }
@@ -181,7 +177,7 @@ public class MenuScreen extends Screen {
                 edit.color = keep;
             }
             int half = rw / 2 - 2;
-            button(c, mouseX, mouseY, rx, y + 154, half, edit == Fx.SKY ? "Art: " + edit.styles[edit.style] : "Größe: " + Config.SIZES[edit.size]);
+            if (edit != Fx.SKY) button(c, mouseX, mouseY, rx, y + 154, half, "Größe: " + Config.SIZES[edit.size]);
             button(c, mouseX, mouseY, rx + half + 4, y + 154, half, "Tempo: " + Config.SPEEDS[edit.speed]);
             button(c, mouseX, mouseY, x + 10, bottom(), 142, "Effekt: " + (edit.on ? "§aAN" : "§cAUS"));
             button(c, mouseX, mouseY, rx, bottom(), rw, "Fertig");
@@ -208,13 +204,14 @@ public class MenuScreen extends Screen {
         double t = System.currentTimeMillis() / 600.0 * f.rate();
         int cx = x + w / 2, ground = y + h - h / 5, u = Math.max(1, h / 40);
         c.enableScissor(x, y, x + w, y + h);
-        int sky = f == Fx.SKY ? a : 0xFF101830;
-        if (f == Fx.SKY && style == 1) {
-            double k = 0.65 + 0.35 * Math.sin(t);
-            sky = 0xFF000000 | (int) ((a >> 16 & 255) * k) << 16 | (int) ((a >> 8 & 255) * k) << 8 | (int) ((a & 255) * k);
+        int sky = 0xFF101830;
+        if (f == Fx.SKY) {
+            c.drawTexture(RenderPipelines.GUI_TEXTURED, SkyDome.texture(style), x, y, 200, 40, w, ground - y,
+                    512, 220, 1024, 512, a);
+        } else {
+            c.fillGradient(x, y, x + w, ground, sky, 0xFF283458);
         }
-        c.fillGradient(x, y, x + w, ground, sky, f == Fx.SKY ? sky : 0xFF283458);
-        c.fill(x + w / 8, y + h / 8, x + w / 8 + u * 9, y + h / 8 + u * 2, 0x90FFFFFF);
+        if (f != Fx.SKY) c.fill(x + w / 8, y + h / 8, x + w / 8 + u * 9, y + h / 8 + u * 2, 0x90FFFFFF);
         for (int bx = x; bx < x + w; bx += 16) {
             tex(c, "block/grass_block_side", bx, ground, 16, 0xFFFFFFFF);
             tex(c, "block/dirt", bx, ground + 16, 16, 0xFFFFFFFF);
@@ -358,11 +355,7 @@ public class MenuScreen extends Screen {
             }
         } else {
             int rx = left() + 160, rw = pw() - 170, half = rw / 2 - 2;
-            if (edit == Fx.SKY) {
-                for (int i = 0; i < Config.COLORS.length; i++) {
-                    if (in(mx, my, cardX(i, 4), skyY(i), rw / 4 - 4, 38)) { edit.color = i; return true; }
-                }
-            } else {
+            {
                 for (int i = 0; i < edit.styles.length; i++) {
                     if (in(mx, my, cardX(i, 3), top() + 28 + (i / 3) * 50, rw / 3 - 4, 47)) { edit.style = i; return true; }
                 }
@@ -371,8 +364,7 @@ public class MenuScreen extends Screen {
                 }
             }
             if (in(mx, my, rx, top() + 154, half, 18)) {
-                if (edit == Fx.SKY) edit.style = Math.floorMod(edit.style + d, edit.styles.length);
-                else edit.size = Math.floorMod(edit.size + d, Config.SIZES.length);
+                edit.size = Math.floorMod(edit.size + d, Config.SIZES.length);
                 return true;
             }
             if (in(mx, my, rx + half + 4, top() + 154, half, 18)) { edit.speed = Math.floorMod(edit.speed + d, Config.SPEEDS.length); return true; }
