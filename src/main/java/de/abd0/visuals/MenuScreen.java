@@ -3,45 +3,70 @@ package de.abd0.visuals;
 import de.abd0.visuals.Config.Fx;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.util.Identifier;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import java.awt.Color;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MenuScreen extends Screen {
-    private Fx edit;
-    private int cat = 0;
-    private static final String[] CATS = {"Welt", "Um dich", "Bewegung", "Kosmetik", "Anzeige"};
-    private static final Fx[][] LISTS = {
-            {Fx.SKY, Fx.SNOW, Fx.STARS},
-            {Fx.AURA, Fx.CRYSTALS, Fx.SPIRAL, Fx.HEARTS},
-            {Fx.TRAIL, Fx.JUMP},
-            {Fx.HALO, Fx.WINGS},
-            {Fx.HUD}
-    };
+    private static final int W = 640, H = 360;
+    private static final String[] CATS = {"Himmel", "Wetter", "Aura", "Bewegung", "Kosmetik", "Partikel", "Anzeige", "Hintergrund", "Design"};
+    private static final Fx[][] GROUPS = {{Fx.SKY}, {Fx.SNOW, Fx.STARS}, {Fx.AURA, Fx.CRYSTALS}, {Fx.TRAIL, Fx.JUMP},
+            {Fx.HALO, Fx.WINGS}, {Fx.SPIRAL, Fx.HEARTS}, {Fx.HUD}, {}, {}};
+
+    private static int cat = 0;
+    private Fx sel = Fx.SKY;
+    private String search = "";
+    private int scroll = 0;
 
     public MenuScreen() {
         super(Text.literal("0Abd0 Visuals"));
     }
 
-    private int pw() { return Math.min(440, width - 12); }
-    private int ph() { return Math.min(250, height - 12); }
-    private int left() { return (width - pw()) / 2; }
-    private int top() { return (height - ph()) / 2; }
-    private int col() { return (pw() - 30) / 2; }
-    private int row() { return (ph() - 62) / 6; }
-    private int tx(int i) { return left() + 10 + (i % 2) * (col() + 10); }
-    private int ty(int i) { return top() + 30 + (i / 2) * row(); }
-    private int bottom() { return top() + ph() - 26; }
-    private int cw() { return (pw() - 110) / 2; }
-    private int ch() { return (ph() - 66) / 2; }
-    private int gx(int i) { return left() + 96 + (i % 2) * (cw() + 6); }
-    private int gy(int i) { return top() + 30 + (i / 2) * (ch() + 4); }
+    private float zoom() { return Math.min((width - 8f) / W, (height - 8f) / H); }
+    private double vx(double x) { return (x - (width - W * zoom()) / 2) / zoom(); }
+    private double vy(double y) { return (y - (height - H * zoom()) / 2) / zoom(); }
 
     private static boolean in(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    /** Eine Karte: Effekt-Stil, Hintergrund oder Design. */
+    private record Entry(Fx fx, int index, String name) {}
+
+    private List<Entry> entries() {
+        List<Entry> list = new ArrayList<>();
+        if (!search.isEmpty()) {
+            for (Fx f : Fx.values()) {
+                for (int i = 0; i < f.styles.length; i++) {
+                    if ((f.label + " " + f.styles[i]).toLowerCase().contains(search.toLowerCase())) list.add(new Entry(f, i, f.styles[i]));
+                }
+            }
+        } else if (cat == 7) {
+            for (int i = 0; i < Config.BACKGROUNDS.length; i++) list.add(new Entry(null, i, Config.BACKGROUNDS[i]));
+        } else if (cat == 8) {
+            for (Config.Design d : Config.Design.values()) list.add(new Entry(null, d.ordinal(), d.label));
+        } else {
+            for (int i = 0; i < sel.styles.length; i++) list.add(new Entry(sel, i, sel.styles[i]));
+        }
+        return list;
+    }
+
+    private void open(int c) {
+        cat = c;
+        scroll = 0;
+        search = "";
+        if (GROUPS[c].length > 0) sel = GROUPS[c][0];
+    }
+
+    @Override
+    protected void init() {
+        if (GROUPS[cat].length > 0 && !List.of(GROUPS[cat]).contains(sel)) sel = GROUPS[cat][0];
     }
 
     @Override
@@ -132,67 +157,210 @@ public class MenuScreen extends Screen {
         }
     }
 
+    private static void box(DrawContext c, int x, int y, int w, int h, int color) {
+        c.fill(x + 2, y, x + w - 2, y + h, color);
+        c.fill(x, y + 2, x + 2, y + h - 2, color);
+        c.fill(x + w - 2, y + 2, x + w, y + h - 2, color);
+    }
+
+    private void text(DrawContext c, String t, int x, int y, int color) {
+        c.drawTextWithShadow(textRenderer, t, x, y, color);
+    }
+
     @Override
     public void render(DrawContext c, int mouseX, int mouseY, float delta) {
         super.render(c, mouseX, mouseY, delta);
-        int x = left(), y = top();
-        int main = 0xFF000000 | Config.design.main;
-        c.fill(x - 2, y - 2, x + pw() + 2, y + ph() + 2, main);
-        c.fill(x, y, x + pw(), y + ph(), 0xE60C0C14);
-        String head = edit == null ? "0Abd0 Visuals" : edit.label + " einstellen";
-        c.drawCenteredTextWithShadow(textRenderer, head, width / 2, y + 11, 0xFF000000 | Config.design.second);
+        int mx = (int) vx(mouseX), my = (int) vy(mouseY);
+        int main = 0xFF000000 | Config.design.main, second = 0xFF000000 | Config.design.second;
+        c.getMatrices().pushMatrix();
+        c.getMatrices().translate((width - W * zoom()) / 2, (height - H * zoom()) / 2);
+        c.getMatrices().scale(zoom(), zoom());
 
-        if (edit == null) {
-            for (int i = 0; i < CATS.length; i++) {
-                button(c, mouseX, mouseY, x + 8, y + 30 + i * 22, 82, (i == cat ? "§e" : "") + CATS[i]);
+        box(c, -1, -1, W + 2, H + 2, main);
+        box(c, 0, 0, W, H, 0xF50A0E20);
+
+        // Seitenleiste
+        text(c, "0Abd0", 10, 12, 0xFFFFFFFF);
+        text(c, "FX", 10 + textRenderer.getWidth("0Abd0 "), 12, second);
+        for (int i = 0; i < CATS.length; i++) {
+            int y = 34 + i * 26;
+            boolean now = i == cat && search.isEmpty();
+            if (now || in(mx, my, 6, y, 94, 22)) box(c, 6, y, 94, 22, now ? 0xFF262066 : 0xFF151B3A);
+            if (now) c.fill(6, y + 4, 9, y + 18, second);
+            text(c, CATS[i], 16, y + 7, now ? 0xFFFFFFFF : 0xFF8E9AD0);
+            boolean active = false;
+            for (Fx f : GROUPS[i]) active |= f.on;
+            if (active) c.fill(91, y + 9, 95, y + 13, 0xFF30F070);
+        }
+
+        // Suche und Zufall
+        box(c, 108, 8, 320, 18, 0xFF161E40);
+        text(c, search.isEmpty() ? "Suchen … (einfach tippen)" : search + "_", 115, 13, search.isEmpty() ? 0xFF6F7AAE : 0xFFFFFFFF);
+        box(c, 434, 8, 60, 18, in(mx, my, 434, 8, 60, 18) ? main : 0xFF222C58);
+        c.drawCenteredTextWithShadow(textRenderer, "Zufall", 464, 13, 0xFFFFFFFF);
+
+        // Reiter
+        if (search.isEmpty()) {
+            for (int i = 0; i < GROUPS[cat].length; i++) {
+                Fx f = GROUPS[cat][i];
+                box(c, 108 + i * 102, 31, 96, 17, f == sel ? main : 0xFF1A2248);
+                c.drawCenteredTextWithShadow(textRenderer, f.label, 156 + i * 102, 36, 0xFFFFFFFF);
             }
-            Fx[] list = LISTS[cat];
-            for (int i = 0; i < list.length; i++) {
-                Fx f = list[i];
-                int cx = gx(i), cy = gy(i);
-                c.fill(cx - 1, cy - 1, cx + cw() + 1, cy + ch() + 1, f.on ? main : 0xFF33333F);
-                preview(c, f, f.style, f.color, cx, cy, cw(), ch());
-                c.fill(cx, cy + ch() - 13, cx + cw(), cy + ch(), 0xC0000000);
-                c.drawTextWithShadow(textRenderer, f.label + (f.on ? " §aAN" : " §cAUS"), cx + 4, cy + ch() - 10, 0xFFFFFFFF);
-                button(c, mouseX, mouseY, cx + cw() - 20, cy + 2, 18, "⚙");
+        }
+
+        // Karten
+        List<Entry> list = entries();
+        c.enableScissor(106, 52, 498, H - 6);
+        for (int i = 0; i < list.size(); i++) {
+            Entry e = list.get(i);
+            int x = 108 + (i % 4) * 98, y = 54 + (i / 4) * 102 - scroll;
+            if (y > H || y + 96 < 52) continue;
+            boolean chosen = e.fx != null ? e.fx.on && e.fx.style == e.index
+                    : cat == 7 ? Config.background == e.index : Config.design.ordinal() == e.index;
+            boolean hover = in(mx, my, x, y, 92, 96) && my >= 52;
+            box(c, x - 1, y - 1, 94, 98, chosen ? second : hover ? main : 0xFF222C58);
+            box(c, x, y, 92, 96, 0xFF121838);
+            if (e.fx != null) {
+                preview(c, e.fx, e.index, e.fx.color, x + 3, y + 3, 86, 76);
+            } else if (cat == 7) {
+                c.enableScissor(x + 3, y + 3, x + 89, y + 79);
+                c.getMatrices().pushMatrix();
+                c.getMatrices().translate(x + 3, y + 3);
+                if (e.index == 0) c.fillGradient(0, 0, 86, 76, main, 0xFF000000 | Config.design.sky);
+                else if (e.index != 9) base(c, e.index, System.currentTimeMillis() / 40, 86, 76, main, second);
+                c.getMatrices().popMatrix();
+                c.disableScissor();
+            } else {
+                Config.Design d = Config.Design.values()[e.index];
+                c.fillGradient(x + 3, y + 3, x + 89, y + 79, 0xFF000000 | d.main, 0xFF000000 | d.sky);
+                c.fill(x + 30, y + 27, x + 62, y + 55, 0xFF000000 | d.second);
             }
-            button(c, mouseX, mouseY, tx(0), bottom(), col(), "Design: " + Config.design.label);
-            button(c, mouseX, mouseY, tx(1), bottom(), col(), "Hintergrund: " + Config.BACKGROUNDS[Config.background]);
+            text(c, textRenderer.trimToWidth(e.name, 84), x + 5, y + 84, chosen ? 0xFFFFFFFF : 0xFFC0C8F0);
+        }
+        c.disableScissor();
+        if (list.isEmpty()) text(c, "Nichts gefunden", 110, 60, 0xFF8E9AD0);
+
+        // Rechte Spalte
+        box(c, 502, 8, 132, H - 16, 0xFF101634);
+        if (cat >= 7 && search.isEmpty()) {
+            text(c, "Zum Auswählen", 510, 20, 0xFFC0C8F0);
+            text(c, "Karte anklicken", 510, 32, 0xFFC0C8F0);
         } else {
-            int rx = x + 160, rw = pw() - 170;
-            preview(c, edit, edit.style, edit.color, x + 10, y + 28, 142, ph() - 60);
-            if (client != null && client.player != null) {
-                InventoryScreen.drawEntity(c, x + 46, y + 40, x + 116, y + ph() - 36, (ph() - 60) / 3, 0.0625f, mouseX, mouseY, client.player);
+            text(c, textRenderer.trimToWidth(sel.label, 118), 510, 16, second);
+            toggle(c, "Aktiv", 34, sel.on);
+            toggle(c, "Rainbow", 54, sel.color == Config.COLORS.length - 1);
+            slider(c, "Größe", 78, sel.size, Config.SIZES);
+            slider(c, "Tempo", 110, sel.speed, Config.SPEEDS);
+            text(c, "Farbe: " + Config.COLORS[sel.color], 510, 146, 0xFFFFFFFF);
+            int keep = sel.color;
+            for (int i = 0; i < 12; i++) {
+                int x = 510 + (i % 6) * 20, y = 158 + (i / 6) * 20;
+                sel.color = i;
+                box(c, x - 1, y - 1, 18, 18, i == keep ? 0xFFFFFFFF : 0xFF2A3468);
+                box(c, x, y, 16, 16, 0xFF000000 | sel.rgb(false));
             }
-            {
-                for (int i = 0; i < edit.styles.length; i++) {
-                    card(c, mouseX, mouseY, cardX(i, 3), y + 28 + (i / 3) * 50, rw / 3 - 4, 47, i, edit.color, edit.styles[i], i == edit.style);
-                }
-                int sw = rw / 12, keep = edit.color;
-                for (int i = 0; i < 12; i++) {
-                    edit.color = i;
-                    if (i == keep) c.fill(rx + i * sw - 1, y + 130, rx + i * sw + sw - 1, y + 148, 0xFFFFFFFF);
-                    c.fill(rx + i * sw, y + 131, rx + i * sw + sw - 2, y + 147, 0xFF000000 | edit.rgb(false));
-                }
-                edit.color = keep;
+            sel.color = keep;
+            preview(c, sel, sel.style, sel.color, 510, 204, 116, 108);
+        }
+        box(c, 508, H - 36, 120, 20, in(mx, my, 508, H - 36, 120, 20) ? main : 0xFF222C58);
+        c.drawCenteredTextWithShadow(textRenderer, "Zurücksetzen", 568, H - 30, 0xFFFFFFFF);
+        c.getMatrices().popMatrix();
+    }
+
+    private void toggle(DrawContext c, String name, int y, boolean on) {
+        text(c, name, 510, y + 3, 0xFFFFFFFF);
+        box(c, 596, y, 30, 14, on ? 0xFF000000 | Config.design.main : 0xFF2A3468);
+        box(c, on ? 614 : 598, y + 2, 10, 10, 0xFFFFFFFF);
+    }
+
+    private void slider(DrawContext c, String name, int y, int value, String[] names) {
+        text(c, name, 510, y, 0xFFFFFFFF);
+        text(c, names[value], 626 - textRenderer.getWidth(names[value]), y, 0xFF8E9AD0);
+        c.fill(510, y + 16, 626, y + 19, 0xFF2A3468);
+        int x = 510 + value * 111 / 3;
+        c.fill(510, y + 16, x, y + 19, 0xFF000000 | Config.design.main);
+        c.fill(x, y + 13, x + 5, y + 22, 0xFFFFFFFF);
+    }
+
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        double mx = vx(click.x()), my = vy(click.y());
+        for (int i = 0; i < CATS.length; i++) {
+            if (in(mx, my, 6, 34 + i * 26, 94, 22)) { open(i); return true; }
+        }
+        if (in(mx, my, 434, 8, 60, 18)) {
+            List<Entry> list = entries();
+            if (!list.isEmpty()) pick(list.get((int) (Math.random() * list.size())));
+            return true;
+        }
+        if (search.isEmpty()) {
+            for (int i = 0; i < GROUPS[cat].length; i++) {
+                if (in(mx, my, 108 + i * 102, 31, 96, 17)) { sel = GROUPS[cat][i]; scroll = 0; return true; }
             }
-            int half = rw / 2 - 2;
-            if (edit != Fx.SKY) button(c, mouseX, mouseY, rx, y + 154, half, "Größe: " + Config.SIZES[edit.size]);
-            button(c, mouseX, mouseY, rx + half + 4, y + 154, half, "Tempo: " + Config.SPEEDS[edit.speed]);
-            button(c, mouseX, mouseY, x + 10, bottom(), 142, "Effekt: " + (edit.on ? "§aAN" : "§cAUS"));
-            button(c, mouseX, mouseY, rx, bottom(), rw, "Fertig");
+        }
+        if (in(mx, my, 106, 52, 392, H - 58)) {
+            List<Entry> list = entries();
+            for (int i = 0; i < list.size(); i++) {
+                if (in(mx, my, 108 + (i % 4) * 98, 54 + (i / 4) * 102 - scroll, 92, 96)) { pick(list.get(i)); return true; }
+            }
+        }
+        boolean panel = cat < 7 || !search.isEmpty();
+        if (panel && in(mx, my, 510, 34, 116, 16)) { sel.on = !sel.on; return true; }
+        if (panel && in(mx, my, 510, 54, 116, 16)) { sel.color = sel.color == Config.COLORS.length - 1 ? 0 : Config.COLORS.length - 1; return true; }
+        if (panel && in(mx, my, 506, 88, 124, 16)) { sel.size = step(mx); return true; }
+        if (panel && in(mx, my, 506, 120, 124, 16)) { sel.speed = step(mx); return true; }
+        if (panel) {
+            for (int i = 0; i < 12; i++) {
+                if (in(mx, my, 510 + (i % 6) * 20, 158 + (i / 6) * 20, 18, 18)) { sel.color = i; return true; }
+            }
+        }
+        if (in(mx, my, 508, H - 36, 120, 20)) {
+            if (panel) { sel.style = 0; sel.color = 0; sel.size = 1; sel.speed = 1; }
+            else if (cat == 7) Config.background = 0;
+            else Config.design = Config.Design.NEON;
+            return true;
+        }
+        return super.mouseClicked(click, doubled);
+    }
+
+    private static int step(double mx) {
+        return Math.max(0, Math.min(3, (int) Math.round((mx - 510) / 37.0)));
+    }
+
+    private void pick(Entry e) {
+        if (e.fx != null) {
+            sel = e.fx;
+            e.fx.on = !(e.fx.on && e.fx.style == e.index);
+            e.fx.style = e.index;
+        } else if (cat == 7) {
+            Config.background = e.index;
+        } else {
+            Config.design = Config.Design.values()[e.index];
         }
     }
 
-    private int cardX(int i, int cols) { return left() + 160 + (i % cols) * ((pw() - 170) / cols); }
-    private int skyY(int i) { return top() + 28 + (i / 4) * 41; }
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        int max = Math.max(0, (entries().size() + 3) / 4 * 102 - (H - 58));
+        scroll = Math.max(0, Math.min(max, scroll - (int) (vertical * 34)));
+        return true;
+    }
 
-    private void card(DrawContext c, int mx, int my, int x, int y, int w, int h, int style, int color, String name, boolean chosen) {
-        boolean hover = in(mx, my, x, y, w, h);
-        c.fill(x - 1, y - 1, x + w + 1, y + h + 1, chosen ? 0xFFFFFFFF : hover ? 0xFF000000 | Config.design.main : 0xFF2A2A3A);
-        preview(c, edit, style, color, x, y, w, h);
-        c.fill(x, y + h - 11, x + w, y + h, 0xB0000000);
-        c.drawCenteredTextWithShadow(textRenderer, name, x + w / 2, y + h - 9, 0xFFFFFFFF);
+    @Override
+    public boolean charTyped(CharInput input) {
+        if (search.length() < 24) search += input.asString();
+        scroll = 0;
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        if (input.key() == 259 && !search.isEmpty()) {
+            search = search.substring(0, search.length() - 1);
+            scroll = 0;
+            return true;
+        }
+        return super.keyPressed(input);
     }
 
     /** Gezeichnetes Beispielbild: Himmel, Boden, Figur und Effekt. */
@@ -216,7 +384,7 @@ public class MenuScreen extends Screen {
             tex(c, "block/grass_block_side", bx, ground, 16, 0xFFFFFFFF);
             tex(c, "block/dirt", bx, ground + 16, 16, 0xFFFFFFFF);
         }
-        if (w != 142) {
+        {
         c.fill(cx - u * 2, ground - u * 16, cx + u * 2, ground - u * 12, 0xFFD8A880);
         c.fill(cx - u * 3, ground - u * 12, cx + u * 3, ground - u * 5, 0xFF3060B0);
         c.fill(cx - u * 2, ground - u * 5, cx + u * 2, ground, 0xFF252550);
@@ -322,56 +490,6 @@ public class MenuScreen extends Screen {
     private static void tex(DrawContext c, String path, int x, int y, int size, int color) {
         c.drawTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla("textures/" + path + ".png"),
                 x, y, 0, 0, size, size, size, size, color);
-    }
-
-    private void button(DrawContext c, int mx, int my, int x, int y, int w, String label) {
-        boolean hover = in(mx, my, x, y, w, 18);
-        c.fill(x, y, x + w, y + 18, hover ? 0xFF3A3A55 : 0xFF1E1E2E);
-        c.fill(x, y + 17, x + w, y + 18, 0xFF000000 | (hover ? Config.design.second : Config.design.main));
-        c.drawCenteredTextWithShadow(textRenderer, label, x + w / 2, y + 5, 0xFFFFFFFF);
-    }
-
-    @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
-        double mx = click.x(), my = click.y();
-        int d = click.button() == 1 ? -1 : 1;
-        if (edit == null) {
-            for (int i = 0; i < CATS.length; i++) {
-                if (in(mx, my, left() + 8, top() + 30 + i * 22, 82, 18)) { cat = i; return true; }
-            }
-            Fx[] list = LISTS[cat];
-            for (int i = 0; i < list.length; i++) {
-                if (in(mx, my, gx(i) + cw() - 20, gy(i) + 2, 18, 18)) { edit = list[i]; return true; }
-                if (in(mx, my, gx(i), gy(i), cw(), ch())) { list[i].on = !list[i].on; return true; }
-            }
-            if (in(mx, my, tx(0), bottom(), col(), 18)) {
-                Config.Design[] v = Config.Design.values();
-                Config.design = v[Math.floorMod(Config.design.ordinal() + d, v.length)];
-                return true;
-            }
-            if (in(mx, my, tx(1), bottom(), col(), 18)) {
-                Config.background = Math.floorMod(Config.background + d, Config.BACKGROUNDS.length);
-                return true;
-            }
-        } else {
-            int rx = left() + 160, rw = pw() - 170, half = rw / 2 - 2;
-            {
-                for (int i = 0; i < edit.styles.length; i++) {
-                    if (in(mx, my, cardX(i, 3), top() + 28 + (i / 3) * 50, rw / 3 - 4, 47)) { edit.style = i; return true; }
-                }
-                for (int i = 0; i < 12; i++) {
-                    if (in(mx, my, rx + i * (rw / 12), top() + 131, rw / 12, 16)) { edit.color = i; return true; }
-                }
-            }
-            if (in(mx, my, rx, top() + 154, half, 18)) {
-                edit.size = Math.floorMod(edit.size + d, Config.SIZES.length);
-                return true;
-            }
-            if (in(mx, my, rx + half + 4, top() + 154, half, 18)) { edit.speed = Math.floorMod(edit.speed + d, Config.SPEEDS.length); return true; }
-            if (in(mx, my, left() + 10, bottom(), 142, 18)) { edit.on = !edit.on; return true; }
-            if (in(mx, my, rx, bottom(), rw, 18)) { edit = null; return true; }
-        }
-        return super.mouseClicked(click, doubled);
     }
 
     @Override
