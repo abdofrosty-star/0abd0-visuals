@@ -28,10 +28,16 @@ public class Visuals implements ClientModInitializer {
             if (!Config.Fx.HUD.on || mc.player == null || mc.options.hudHidden) return;
             String text = "0Abd0 Visuals | " + mc.getCurrentFps() + " FPS | XYZ "
                     + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ();
+            Config.Fx h = Config.Fx.HUD;
             int w = mc.textRenderer.getWidth(text);
-            context.fill(4, 4, w + 14, 20, 0xA0000000);
-            context.fill(4, 4, 6, 20, 0xFF000000 | Config.design.main);
-            context.drawTextWithShadow(mc.textRenderer, text, 10, 8, 0xFF000000 | Config.design.second);
+            int main = 0xFF000000 | h.rgb(false);
+            if (h.style != 2) context.fill(4, 4, w + 14, 20, 0xA0000000);
+            if (h.style == 0) context.fill(4, 4, 6, 20, main);
+            if (h.style == 1) {
+                context.fill(4, 3, w + 14, 4, main);
+                context.fill(4, 20, w + 14, 21, main);
+            }
+            context.drawTextWithShadow(mc.textRenderer, text, 10, 8, 0xFF000000 | h.rgb(true));
         });
     }
 }
