@@ -26,15 +26,15 @@ public class Config {
     public static final String[] BACKGROUNDS = {"Verlauf", "Dunkel", "Sterne", "Schnee", "Matrix", "Wellen", "Blasen", "Gitter", "Regenbogen", "Durchsichtig"};
 
     public enum Fx {
-        SKY("Himmel", true, "Blauer Tag", "Wolkig", "Abendrot", "Nacht", "Galaxie", "Polarlicht"),
-        AURA("Aura-Ring", true, "Ring", "Doppelring", "Welle"),
-        CRYSTALS("Kristalle", true, "3 Stück", "5 Stück", "8 Stück"),
-        JUMP("Sprung-Kreis", true, "Funken", "Flammen", "Farbkreis"),
-        TRAIL("Spur", false, "Staub", "Flammen", "Herzen", "Funken", "Seelenfeuer", "Noten"),
-        HUD("HUD", true, "Balken", "Rahmen", "Nur Text"),
-        HALO("Heiligenschein", false, "Ring", "Krone"),
-        WINGS("Flügel", false, "Engel", "Dämon"),
-        SPIRAL("Spirale", false, "Doppelt", "Vierfach"),
+        SKY("Himmel", true, "Blauer Tag", "Wolkig", "Abendrot", "Nacht", "Galaxie", "Polarlicht", "Morgenrot", "Gewitter", "Regenbogen", "Blutmond"),
+        AURA("Aura-Ring", true, "Ring", "Doppelring", "Welle", "Flammen", "Seelenfeuer"),
+        CRYSTALS("Kristalle", true, "3 Stück", "5 Stück", "8 Stück", "12 Stück"),
+        JUMP("Sprung-Kreis", true, "Funken", "Flammen", "Farbkreis", "Herzen"),
+        TRAIL("Spur", false, "Staub", "Flammen", "Herzen", "Funken", "Seelenfeuer", "Noten", "Kirschblüten", "Elektro"),
+        HUD("HUD", true, "Balken", "Rahmen", "Nur Text", "Info-Box"),
+        HALO("Heiligenschein", false, "Ring", "Krone", "Flammenkranz"),
+        WINGS("Flügel", false, "Engel", "Dämon", "Phönix"),
+        SPIRAL("Spirale", false, "Doppelt", "Vierfach", "Sechsfach"),
         SNOW("Wetter", false, "Schnee", "Kirschblüten", "Asche"),
         HEARTS("Partikel um dich", false, "Herzen", "Noten", "Glück"),
         STARS("Glitzer", false, "Sterne", "Funken", "Farbstaub");

@@ -10,9 +10,11 @@ import net.minecraft.util.Identifier;
 
 /** Zeichnet den eigenen Himmel als Kugel ueber den normalen Himmel. */
 public class SkyDome {
-    private static final String[] FILES = {"day", "cloudy", "sunset", "night", "galaxy", "aurora"};
+    private static final String[] FILES = {"day", "cloudy", "sunset", "night", "galaxy", "aurora", "dawn", "storm", "rainbow", "bloodmoon"};
     private static final int SEG = 48, RINGS = 24;
     private static final float RADIUS = 20f;
+
+    public static long lastDraw;
 
     public static Identifier texture(int style) {
         return Identifier.of("abd0visuals", "textures/sky/" + FILES[Math.floorMod(style, FILES.length)] + ".png");
@@ -21,6 +23,7 @@ public class SkyDome {
     public static void render() {
         Config.Fx sky = Config.Fx.SKY;
         if (!sky.on) return;
+        lastDraw = System.currentTimeMillis();
         int color = 0xFF000000 | sky.rgb(false);
         float turn = (float) ((System.currentTimeMillis() % 1200000L) / 1200000.0 * Math.PI * 2 * sky.rate());
         BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS,

@@ -26,18 +26,37 @@ public class Visuals implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.of("abd0visuals", "hud"), (context, tickCounter) -> {
             MinecraftClient mc = MinecraftClient.getInstance();
             if (!Config.Fx.HUD.on || mc.player == null || mc.options.hudHidden) return;
-            String text = "0Abd0 Visuals | " + mc.getCurrentFps() + " FPS | XYZ "
-                    + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ();
             Config.Fx h = Config.Fx.HUD;
-            int w = mc.textRenderer.getWidth(text);
+            String head = "0Abd0 Visuals | " + mc.getCurrentFps() + " FPS";
+            String pos = "XYZ " + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ();
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            if (h.style == 3) {
+                var entry = mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
+                lines.add(head);
+                lines.add(pos);
+                lines.add("Richtung: " + mc.player.getHorizontalFacing().asString());
+                lines.add("Ping: " + (entry == null ? 0 : entry.getLatency()) + " ms");
+                if (Config.Fx.SKY.on) lines.add(System.currentTimeMillis() - SkyDome.lastDraw < 1000 ? "Himmel: wird gezeichnet" : "Himmel: wird NICHT gezeichnet");
+            } else {
+                lines.add(head + " | " + pos);
+            }
+            int w = 0;
+            for (String line : lines) w = Math.max(w, mc.textRenderer.getWidth(line));
+            int bottom = 8 + lines.size() * 11 + 3;
             int main = 0xFF000000 | h.rgb(false);
-            if (h.style != 2) context.fill(4, 4, w + 14, 20, 0xA0000000);
-            if (h.style == 0) context.fill(4, 4, 6, 20, main);
+            float z = new float[]{0.75f, 1f, 1.35f, 1.7f}[h.size];
+            context.getMatrices().pushMatrix();
+            context.getMatrices().scale(z, z);
+            if (h.style != 2) context.fill(4, 4, w + 14, bottom, 0xA0000000);
+            if (h.style == 0 || h.style == 3) context.fill(4, 4, 6, bottom, main);
             if (h.style == 1) {
                 context.fill(4, 3, w + 14, 4, main);
-                context.fill(4, 20, w + 14, 21, main);
+                context.fill(4, bottom, w + 14, bottom + 1, main);
             }
-            context.drawTextWithShadow(mc.textRenderer, text, 10, 8, 0xFF000000 | h.rgb(true));
+            for (int n = 0; n < lines.size(); n++) {
+                context.drawTextWithShadow(mc.textRenderer, lines.get(n), 10, 8 + n * 11, 0xFF000000 | h.rgb(true));
+            }
+            context.getMatrices().popMatrix();
         });
     }
 }

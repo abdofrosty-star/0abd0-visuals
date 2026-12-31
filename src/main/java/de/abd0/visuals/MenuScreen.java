@@ -249,8 +249,9 @@ public class MenuScreen extends Screen {
             text(c, textRenderer.trimToWidth(sel.label, 118), 510, 16, second);
             toggle(c, "Aktiv", 34, sel.on);
             toggle(c, "Rainbow", 54, sel.color == Config.COLORS.length - 1);
-            slider(c, "Größe", 78, sel.size, Config.SIZES);
-            slider(c, "Tempo", 110, sel.speed, Config.SPEEDS);
+            if (sel != Fx.SKY) slider(c, "Größe", 78, sel.size, Config.SIZES);
+            if (sel != Fx.HUD) slider(c, "Tempo", 110, sel.speed, Config.SPEEDS);
+            if (sel == Fx.HALO || sel == Fx.WINGS) text(c, "Sichtbar mit F5", 510, 318, 0xFFFFD060);
             text(c, "Farbe: " + Config.COLORS[sel.color], 510, 146, 0xFFFFFFFF);
             int keep = sel.color;
             for (int i = 0; i < 12; i++) {
@@ -307,8 +308,8 @@ public class MenuScreen extends Screen {
         boolean panel = cat < 7 || !search.isEmpty();
         if (panel && in(mx, my, 510, 34, 116, 16)) { sel.on = !sel.on; return true; }
         if (panel && in(mx, my, 510, 54, 116, 16)) { sel.color = sel.color == Config.COLORS.length - 1 ? 0 : Config.COLORS.length - 1; return true; }
-        if (panel && in(mx, my, 506, 88, 124, 16)) { sel.size = step(mx); return true; }
-        if (panel && in(mx, my, 506, 120, 124, 16)) { sel.speed = step(mx); return true; }
+        if (panel && sel != Fx.SKY && in(mx, my, 506, 88, 124, 16)) { sel.size = step(mx); return true; }
+        if (panel && sel != Fx.HUD && in(mx, my, 506, 120, 124, 16)) { sel.speed = step(mx); return true; }
         if (panel) {
             for (int i = 0; i < 12; i++) {
                 if (in(mx, my, 510 + (i % 6) * 20, 158 + (i / 6) * 20, 18, 18)) { sel.color = i; return true; }
@@ -370,6 +371,12 @@ public class MenuScreen extends Screen {
         int a = 0xFF000000 | f.rgb(false), b = 0xFF000000 | f.rgb(true);
         f.color = keep;
         double t = System.currentTimeMillis() / 600.0 * f.rate();
+        if (f == Fx.SKY) {
+            // nur der Himmel, ohne Figur und Boden
+            c.drawTexture(RenderPipelines.GUI_TEXTURED, SkyDome.texture(style), x, y, 300, 60, w, h,
+                    Math.min(1200, w * 440 / Math.max(1, h)), 440, 2048, 1024, a);
+            return;
+        }
         int cx = x + w / 2, ground = y + h - h / 5, u = Math.max(1, h / 40);
         c.enableScissor(x, y, x + w, y + h);
         int sky = 0xFF101830;
@@ -395,12 +402,17 @@ public class MenuScreen extends Screen {
                 for (int i = 0; i < 20; i++) {
                     double g = Math.PI * 2 * i / 20 + t;
                     int lift = style == 2 ? (int) (Math.sin(g * 3) * u * 3) + u * 3 : 0;
+                    if (style >= 3) {
+                        tex(c, style == 3 ? "particle/flame" : "particle/soul_fire_flame", cx + (int) (Math.cos(g) * u * 9) - 4,
+                                ground + (int) (Math.sin(g) * u * 2) - 6, 7 + s, 0xFFFFFFFF);
+                        continue;
+                    }
                     dot(c, cx + (int) (Math.cos(g) * u * 9), ground + (int) (Math.sin(g) * u * 2) - lift, s, i % 2 == 0 ? a : b);
                     if (style == 1) dot(c, cx + (int) (Math.cos(g) * u * 6), ground - u * 8 + (int) (Math.sin(g) * u * 2), s, b);
                 }
             }
             case CRYSTALS -> {
-                int n = new int[]{3, 5, 8}[style];
+                int n = new int[]{3, 5, 8, 12}[style];
                 for (int i = 0; i < n; i++) {
                     double g = Math.PI * 2 * i / n + t;
                     int px = cx + (int) (Math.cos(g) * u * 11), py = ground - u * 9 + (int) (Math.sin(g) * u * 3);
@@ -439,7 +451,7 @@ public class MenuScreen extends Screen {
                 }
             }
             case TRAIL -> {
-                String[] names = {"generic_7", "flame", "heart", "glitter_7", "soul_fire_flame", "note"};
+                String[] names = {"generic_7", "flame", "heart", "glitter_7", "soul_fire_flame", "note", "cherry_0", "spark_7"};
                 for (int i = 0; i < 7; i++) {
                     int px = cx - u * 8 - i * u * 4, py = ground - u * 6 + (int) (Math.sin(t * 3 + i) * u * 2);
                     int tint = style == 0 ? (i % 2 == 0 ? b : a) : style == 5 ? 0xFF60E060 : 0xFFFFFFFF;
@@ -450,6 +462,7 @@ public class MenuScreen extends Screen {
                 double r = (t % 3) / 3 * u * 14;
                 for (int i = 0; i < 24; i++) {
                     double g = Math.PI * 2 * i / 24;
+                    if (style == 3) { if (i % 3 == 0) tex(c, "particle/heart", cx + (int) (Math.cos(g) * r), ground + (int) (Math.sin(g) * r / 4) - 4, 8, 0xFFFFFFFF); continue; }
                     int col = style == 0 ? 0xFFFFFFFF : style == 1 ? 0xFFFF8020 : i % 2 == 0 ? a : b;
                     dot(c, cx + (int) (Math.cos(g) * r), ground + (int) (Math.sin(g) * r / 4), s, col);
                 }
@@ -468,7 +481,10 @@ public class MenuScreen extends Screen {
                 }
             }
             case HUD -> {
-                if (style != 2) c.fill(x + 3, y + 3, x + w - 3, y + 15, 0xC0000000);
+                if (style == 3) c.fill(x + 3, y + 3, x + w - 3, y + 39, 0xC0000000);
+                if (style == 3) c.drawTextWithShadow(textRenderer, "Ping 24", x + 8, y + 17, 0xFFFFFFFF);
+                if (style == 3) c.drawTextWithShadow(textRenderer, "XYZ 0 64 0", x + 8, y + 29, 0xFFFFFFFF);
+                if (style < 2) c.fill(x + 3, y + 3, x + w - 3, y + 15, 0xC0000000);
                 if (style == 0) c.fill(x + 3, y + 3, x + 5, y + 15, a);
                 if (style == 1) {
                     c.fill(x + 3, y + 3, x + w - 3, y + 4, a);

@@ -25,12 +25,14 @@ public class Effects {
             for (int i = 0; i < 24; i++) {
                 double a = Math.PI * 2 * i / 24 + t;
                 double h = Fx.AURA.style == 2 ? 0.5 + Math.sin(a * 3 + t * 3) * 0.4 : 0.1;
-                dust(Fx.AURA, i % 2 == 0, x + Math.cos(a) * 1.2, y + h, z + Math.sin(a) * 1.2);
+                if (Fx.AURA.style < 3) dust(Fx.AURA, i % 2 == 0, x + Math.cos(a) * 1.2, y + h, z + Math.sin(a) * 1.2);
+                else if (i % 2 == 0) accent(Fx.AURA, Fx.AURA.style == 3 ? ParticleTypes.FLAME : ParticleTypes.SOUL_FIRE_FLAME,
+                        x + Math.cos(a) * 1.2, y + 0.1, z + Math.sin(a) * 1.2);
                 if (Fx.AURA.style == 1) dust(Fx.AURA, true, x + Math.cos(a) * 0.8, y + 1, z + Math.sin(a) * 0.8);
             }
         }
         if (Fx.CRYSTALS.on && age % 2 == 0) {
-            int n = new int[]{3, 5, 8}[Fx.CRYSTALS.style];
+            int n = new int[]{3, 5, 8, 12}[Fx.CRYSTALS.style];
             double s = 0.12 * Fx.CRYSTALS.scale();
             for (int c = 0; c < n; c++) {
                 double a = age * 0.08 * Fx.CRYSTALS.rate() + Math.PI * 2 * c / n;
@@ -49,7 +51,9 @@ public class Effects {
             double v = 0.1 * Fx.JUMP.rate();
             for (int i = 0; i < 40; i++) {
                 double a = Math.PI * 2 * i / 40, cos = Math.cos(a), sin = Math.sin(a);
-                if (Fx.JUMP.style == 2) {
+                if (Fx.JUMP.style == 3) {
+                    if (i % 4 == 0) accent(Fx.JUMP, ParticleTypes.HEART, x + cos, y + 0.3, z + sin);
+                } else if (Fx.JUMP.style == 2) {
                     dust(Fx.JUMP, i % 2 == 0, x + cos, y + 0.05, z + sin);
                 } else {
                     mc.world.addParticleClient(Fx.JUMP.style == 0 ? ParticleTypes.END_ROD : ParticleTypes.FLAME,
@@ -61,10 +65,12 @@ public class Effects {
         if (Fx.TRAIL.on && p.getVelocity().horizontalLengthSquared() > 0.005) {
             switch (Fx.TRAIL.style) {
                 case 0 -> { dust(Fx.TRAIL, false, x, y + 0.3, z); dust(Fx.TRAIL, true, x, y + 0.6, z); }
-                case 1 -> spawn(ParticleTypes.FLAME, x, y + 0.2, z);
-                case 2 -> { if (age % 4 == 0) spawn(ParticleTypes.HEART, x, y + 0.5, z); }
-                case 3 -> spawn(ParticleTypes.END_ROD, x, y + 0.3, z);
-                case 4 -> spawn(ParticleTypes.SOUL_FIRE_FLAME, x, y + 0.2, z);
+                case 1 -> accent(Fx.TRAIL, ParticleTypes.FLAME, x, y + 0.2, z);
+                case 2 -> { if (age % 4 == 0) accent(Fx.TRAIL, ParticleTypes.HEART, x, y + 0.5, z); }
+                case 3 -> accent(Fx.TRAIL, ParticleTypes.END_ROD, x, y + 0.3, z);
+                case 4 -> accent(Fx.TRAIL, ParticleTypes.SOUL_FIRE_FLAME, x, y + 0.2, z);
+                case 6 -> around(ParticleTypes.CHERRY_LEAVES, x, y + 0.5, z, 0.8);
+                case 7 -> around(ParticleTypes.ELECTRIC_SPARK, x, y + 0.5, z, 0.8);
                 default -> { if (age % 3 == 0) spawn(ParticleTypes.NOTE, x, y + 0.8, z); }
             }
         }
@@ -72,7 +78,8 @@ public class Effects {
             for (int i = 0; i < 16; i++) {
                 double a = Math.PI * 2 * i / 16 + age * 0.03 * Fx.HALO.rate();
                 double h = Fx.HALO.style == 1 && i % 2 == 0 ? 2.45 : 2.25;
-                dust(Fx.HALO, true, x + Math.cos(a) * 0.4, y + h, z + Math.sin(a) * 0.4);
+                if (Fx.HALO.style == 2) accent(Fx.HALO, ParticleTypes.SMALL_FLAME, x + Math.cos(a) * 0.4, y + h, z + Math.sin(a) * 0.4);
+                else dust(Fx.HALO, true, x + Math.cos(a) * 0.4, y + h, z + Math.sin(a) * 0.4);
             }
         }
         if (Fx.WINGS.on && age % 3 == 0) {
@@ -88,11 +95,12 @@ public class Effects {
                     double px = x + bx + sx * out * side, pz = z + bz + sz * out * side;
                     dust(Fx.WINGS, false, px, y + up, pz);
                     dust(Fx.WINGS, true, px, y + up - down, pz);
+                    if (Fx.WINGS.style == 2 && i > 7) spawn(ParticleTypes.SMALL_FLAME, px, y + up - down - 0.1, pz);
                 }
             }
         }
         if (Fx.SPIRAL.on) {
-            int arms = Fx.SPIRAL.style == 0 ? 2 : 4;
+            int arms = 2 + Fx.SPIRAL.style * 2;
             double h = (age * Fx.SPIRAL.rate() % 40) * 0.05;
             for (int i = 0; i < arms; i++) {
                 double a = age * 0.3 * Fx.SPIRAL.rate() + Math.PI * 2 * i / arms;
@@ -124,6 +132,12 @@ public class Effects {
                 }
             }
         }
+    }
+
+    /** Spiel-Partikel; bei eigener Farbe kommt farbiger Staub dazu, damit die Farbe sichtbar ist. */
+    private static void accent(Fx f, ParticleEffect e, double x, double y, double z) {
+        spawn(e, x, y, z);
+        if (f.color != 0) dust(f, false, x, y + 0.1, z);
     }
 
     private static void dust(Fx f, boolean second, double x, double y, double z) {
