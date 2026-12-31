@@ -14,6 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class SkyMixin {
     @Inject(method = "updateRenderState", at = @At("TAIL"))
     private void abd0$sky(ClientWorld world, float tickProgress, Camera camera, SkyRenderState state, CallbackInfo ci) {
-        if (Config.sky) state.skyColor = 0xFF000000 | Config.design.sky;
+        if (Config.Fx.SKY.on) state.skyColor = 0xFF000000 | Config.design.sky;
     }
 }

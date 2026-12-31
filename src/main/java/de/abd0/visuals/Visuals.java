@@ -25,7 +25,7 @@ public class Visuals implements ClientModInitializer {
 
         HudElementRegistry.addLast(Identifier.of("abd0visuals", "hud"), (context, tickCounter) -> {
             MinecraftClient mc = MinecraftClient.getInstance();
-            if (!Config.hud || mc.player == null || mc.options.hudHidden) return;
+            if (!Config.Fx.HUD.on || mc.player == null || mc.options.hudHidden) return;
             String text = "0Abd0 Visuals | " + mc.getCurrentFps() + " FPS | XYZ "
                     + mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ();
             int w = mc.textRenderer.getWidth(text);
