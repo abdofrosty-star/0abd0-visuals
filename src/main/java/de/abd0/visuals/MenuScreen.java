@@ -1,7 +1,10 @@
 package de.abd0.visuals;
 
 import de.abd0.visuals.Config.Fx;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.screen.ingame.InventoryScreen;
+import net.minecraft.util.Identifier;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -9,6 +12,15 @@ import java.awt.Color;
 
 public class MenuScreen extends Screen {
     private Fx edit;
+    private int cat = 0;
+    private static final String[] CATS = {"Welt", "Um dich", "Bewegung", "Kosmetik", "Anzeige"};
+    private static final Fx[][] LISTS = {
+            {Fx.SKY, Fx.SNOW, Fx.STARS},
+            {Fx.AURA, Fx.CRYSTALS, Fx.SPIRAL, Fx.HEARTS},
+            {Fx.TRAIL, Fx.JUMP},
+            {Fx.HALO, Fx.WINGS},
+            {Fx.HUD}
+    };
 
     public MenuScreen() {
         super(Text.literal("0Abd0 Visuals"));
@@ -23,6 +35,10 @@ public class MenuScreen extends Screen {
     private int tx(int i) { return left() + 10 + (i % 2) * (col() + 10); }
     private int ty(int i) { return top() + 30 + (i / 2) * row(); }
     private int bottom() { return top() + ph() - 26; }
+    private int cw() { return (pw() - 110) / 2; }
+    private int ch() { return (ph() - 66) / 2; }
+    private int gx(int i) { return left() + 96 + (i % 2) * (cw() + 6); }
+    private int gy(int i) { return top() + 30 + (i / 2) * (ch() + 4); }
 
     private static boolean in(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
@@ -127,17 +143,27 @@ public class MenuScreen extends Screen {
         c.drawCenteredTextWithShadow(textRenderer, head, width / 2, y + 11, 0xFF000000 | Config.design.second);
 
         if (edit == null) {
-            Fx[] all = Fx.values();
-            for (int i = 0; i < all.length; i++) {
-                Fx f = all[i];
-                button(c, mouseX, mouseY, tx(i), ty(i), col() - 24, f.label + (f.on ? " §aAN" : " §cAUS"));
-                button(c, mouseX, mouseY, tx(i) + col() - 22, ty(i), 22, "⚙");
+            for (int i = 0; i < CATS.length; i++) {
+                button(c, mouseX, mouseY, x + 8, y + 30 + i * 22, 82, (i == cat ? "§e" : "") + CATS[i]);
+            }
+            Fx[] list = LISTS[cat];
+            for (int i = 0; i < list.length; i++) {
+                Fx f = list[i];
+                int cx = gx(i), cy = gy(i);
+                c.fill(cx - 1, cy - 1, cx + cw() + 1, cy + ch() + 1, f.on ? main : 0xFF33333F);
+                preview(c, f, f.style, f.color, cx, cy, cw(), ch());
+                c.fill(cx, cy + ch() - 13, cx + cw(), cy + ch(), 0xC0000000);
+                c.drawTextWithShadow(textRenderer, f.label + (f.on ? " §aAN" : " §cAUS"), cx + 4, cy + ch() - 10, 0xFFFFFFFF);
+                button(c, mouseX, mouseY, cx + cw() - 20, cy + 2, 18, "⚙");
             }
             button(c, mouseX, mouseY, tx(0), bottom(), col(), "Design: " + Config.design.label);
             button(c, mouseX, mouseY, tx(1), bottom(), col(), "Hintergrund: " + Config.BACKGROUNDS[Config.background]);
         } else {
             int rx = x + 160, rw = pw() - 170;
             preview(c, edit, edit.style, edit.color, x + 10, y + 28, 142, ph() - 60);
+            if (client != null && client.player != null) {
+                InventoryScreen.drawEntity(c, x + 46, y + 40, x + 116, y + ph() - 36, (ph() - 60) / 3, 0.0625f, mouseX, mouseY, client.player);
+            }
             if (edit == Fx.SKY) {
                 for (int i = 0; i < Config.COLORS.length; i++) {
                     card(c, mouseX, mouseY, cardX(i, 4), skyY(i), rw / 4 - 4, 38, edit.style, i, Config.COLORS[i], i == edit.color);
@@ -189,11 +215,15 @@ public class MenuScreen extends Screen {
         }
         c.fillGradient(x, y, x + w, ground, sky, f == Fx.SKY ? sky : 0xFF283458);
         c.fill(x + w / 8, y + h / 8, x + w / 8 + u * 9, y + h / 8 + u * 2, 0x90FFFFFF);
-        c.fill(x, ground, x + w, ground + u * 2, 0xFF4C9A3A);
-        c.fill(x, ground + u * 2, x + w, y + h, 0xFF6B4A2E);
+        for (int bx = x; bx < x + w; bx += 16) {
+            tex(c, "block/grass_block_side", bx, ground, 16, 0xFFFFFFFF);
+            tex(c, "block/dirt", bx, ground + 16, 16, 0xFFFFFFFF);
+        }
+        if (w != 142) {
         c.fill(cx - u * 2, ground - u * 16, cx + u * 2, ground - u * 12, 0xFFD8A880);
         c.fill(cx - u * 3, ground - u * 12, cx + u * 3, ground - u * 5, 0xFF3060B0);
         c.fill(cx - u * 2, ground - u * 5, cx + u * 2, ground, 0xFF252550);
+        }
         int s = f.size + 1;
         switch (f) {
             case AURA -> {
@@ -244,10 +274,11 @@ public class MenuScreen extends Screen {
                 }
             }
             case TRAIL -> {
-                int[] col = {a, 0xFFFF8020, 0xFFFF3050, 0xFFFFFFFF, 0xFF30D8E8, 0xFF60E060};
-                for (int i = 0; i < 12; i++) {
-                    int px = cx - u * 4 - i * u * 2, py = ground - u * 4 + (int) (Math.sin(t * 3 + i) * u * 2);
-                    icon(c, px, py, s, style == 0 && i % 2 == 0 ? b : col[style], style == 2);
+                String[] names = {"generic_7", "flame", "heart", "glitter_7", "soul_fire_flame", "note"};
+                for (int i = 0; i < 7; i++) {
+                    int px = cx - u * 8 - i * u * 4, py = ground - u * 6 + (int) (Math.sin(t * 3 + i) * u * 2);
+                    int tint = style == 0 ? (i % 2 == 0 ? b : a) : style == 5 ? 0xFF60E060 : 0xFFFFFFFF;
+                    tex(c, "particle/" + names[style], px, py, 8 + s * 2, tint);
                 }
             }
             case JUMP -> {
@@ -259,13 +290,16 @@ public class MenuScreen extends Screen {
                 }
             }
             case SNOW, HEARTS, STARS -> {
-                for (int i = 0; i < 24; i++) {
+                String name = f == Fx.SNOW ? new String[]{"generic_0", "cherry_0", "generic_0"}[style]
+                        : f == Fx.HEARTS ? new String[]{"heart", "note", "glint"}[style]
+                        : new String[]{"glitter_7", "spark_7", "generic_7"}[style];
+                for (int i = 0; i < 16; i++) {
                     int px = x + (i * 47 + 11) % Math.max(1, w);
                     int py = y + (int) ((i * 29 + t * 8) % Math.max(1, h));
-                    int col = f == Fx.SNOW ? new int[]{0xFFFFFFFF, 0xFFFFA8D0, 0xFF999999}[style]
-                            : f == Fx.HEARTS ? new int[]{0xFFFF3050, 0xFF50E0FF, 0xFF50E050}[style]
-                            : style == 0 ? 0xFFFFFFFF : style == 1 ? 0xFF80D0FF : i % 2 == 0 ? a : b;
-                    icon(c, px, py, s, col, f == Fx.HEARTS && style == 0);
+                    int tint = f == Fx.HEARTS && style > 0 ? 0xFF50E060
+                            : f == Fx.SNOW && style == 2 ? 0xFF999999
+                            : f == Fx.STARS && style == 2 ? (i % 2 == 0 ? a : b) : 0xFFFFFFFF;
+                    tex(c, "particle/" + name, px, py, 6 + s * 2, tint);
                 }
             }
             case HUD -> {
@@ -282,19 +316,15 @@ public class MenuScreen extends Screen {
         c.disableScissor();
     }
 
+    /** Staub-Partikel aus dem Spiel, eingefaerbt. */
     private static void dot(DrawContext c, int x, int y, int s, int color) {
-        c.fill(x, y, x + s, y + s, color);
+        tex(c, "particle/generic_7", x - s, y - s, s * 2 + 3, color);
     }
 
-    private static void icon(DrawContext c, int x, int y, int s, int color, boolean heart) {
-        if (!heart) {
-            dot(c, x, y, s, color);
-            return;
-        }
-        c.fill(x, y, x + s, y + s, color);
-        c.fill(x + s + 1, y, x + 2 * s + 1, y + s, color);
-        c.fill(x, y + s, x + 2 * s + 1, y + s + 1, color);
-        c.fill(x + s / 2 + 1, y + s + 1, x + s + s / 2 + 1, y + s * 2, color);
+    /** Zeichnet eine Textur aus Minecraft (bzw. dem aktiven Resource Pack). */
+    private static void tex(DrawContext c, String path, int x, int y, int size, int color) {
+        c.drawTexture(RenderPipelines.GUI_TEXTURED, Identifier.ofVanilla("textures/" + path + ".png"),
+                x, y, 0, 0, size, size, size, size, color);
     }
 
     private void button(DrawContext c, int mx, int my, int x, int y, int w, String label) {
@@ -309,10 +339,13 @@ public class MenuScreen extends Screen {
         double mx = click.x(), my = click.y();
         int d = click.button() == 1 ? -1 : 1;
         if (edit == null) {
-            Fx[] all = Fx.values();
-            for (int i = 0; i < all.length; i++) {
-                if (in(mx, my, tx(i), ty(i), col() - 24, 18)) { all[i].on = !all[i].on; return true; }
-                if (in(mx, my, tx(i) + col() - 22, ty(i), 22, 18)) { edit = all[i]; return true; }
+            for (int i = 0; i < CATS.length; i++) {
+                if (in(mx, my, left() + 8, top() + 30 + i * 22, 82, 18)) { cat = i; return true; }
+            }
+            Fx[] list = LISTS[cat];
+            for (int i = 0; i < list.length; i++) {
+                if (in(mx, my, gx(i) + cw() - 20, gy(i) + 2, 18, 18)) { edit = list[i]; return true; }
+                if (in(mx, my, gx(i), gy(i), cw(), ch())) { list[i].on = !list[i].on; return true; }
             }
             if (in(mx, my, tx(0), bottom(), col(), 18)) {
                 Config.Design[] v = Config.Design.values();
