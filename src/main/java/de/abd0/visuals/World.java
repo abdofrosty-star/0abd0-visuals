@@ -27,6 +27,8 @@ public class World {
     private static final List<Event> jumps = new ArrayList<>(), kills = new ArrayList<>(), trail = new ArrayList<>();
     private static final Map<Entity, Long> hit = new HashMap<>();
     private static final Map<String, List<Quad>> quads = new HashMap<>();
+    private static final java.util.Set<String> SPIN = java.util.Set.of("petal", "leaf", "ash", "star", "flake", "coin", "feather", "skull", "cross", "ring");
+    private static Vec3d last;
     private static boolean wasOnGround = true;
     private static int counter;
 
@@ -44,7 +46,12 @@ public class World {
         Vec3d pos = new Vec3d(p.getX(), p.getY(), p.getZ());
         if (wasOnGround && !p.isOnGround() && p.getVelocity().y > 0) jumps.add(new Event(pos, now, counter++));
         wasOnGround = p.isOnGround();
-        if (p.getVelocity().horizontalLengthSquared() > 0.005) trail.add(new Event(pos, now, counter++));
+        if (last != null && p.getVelocity().horizontalLengthSquared() > 0.005 && last.squaredDistanceTo(pos) < 16) {
+            // Zwischenpunkt, damit die Spur fluessig wirkt
+            trail.add(new Event(last.add(pos).multiply(0.5), now - 25, counter++));
+            trail.add(new Event(pos, now, counter++));
+        }
+        last = pos;
         hit.entrySet().removeIf(h -> {
             LivingEntity e = (LivingEntity) h.getKey();
             if (e.isDead()) {
@@ -98,7 +105,16 @@ public class World {
             for (Quad q : group.getValue()) {
                 Vec3d c = q.pos.subtract(eye);
                 if (q.size < 0.01 || c.lengthSquared() < 0.25) continue;
+                String name = group.getKey();
                 Vec3d r = right.multiply(q.size / 2), u = up.multiply(q.size / 2);
+                if (SPIN.contains(name)) {
+                    double seed = (q.color % 97) + added * 0.7, now = (System.currentTimeMillis() % 3600000L) / 1000.0;
+                    double angle = now * (added % 2 == 0 ? 2.2 : -1.7) + seed, cos = Math.cos(angle), sin = Math.sin(angle);
+                    Vec3d turned = r.multiply(cos).add(u.multiply(sin));
+                    u = u.multiply(cos).subtract(r.multiply(sin));
+                    r = turned;
+                    if (name.equals("coin")) r = r.multiply(0.15 + Math.abs(Math.cos(now * 4 + seed)));
+                }
                 Vec3d a = c.subtract(r).add(u), b = c.subtract(r).subtract(u), d = c.add(r).subtract(u), e = c.add(r).add(u);
                 Vec3d[] corners = {a, b, d, e, e, d, b, a};
                 for (int i = 0; i < 8; i++) {

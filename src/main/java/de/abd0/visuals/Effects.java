@@ -21,7 +21,17 @@ public class Effects {
     }
 
     private static void put(Sink out, Fx f, int style, int i, double x, double y, double z, double size) {
-        out.put(f.sprite(style), x, y, z, size * f.scale(), f.rgb(style, i));
+        String sprite = f.sprite(style);
+        double now = (System.currentTimeMillis() % 3600000L) / 1000.0, k = 1 + 0.15 * Math.sin(now * 5 + i);
+        if (sprite.equals("flame") || sprite.equals("spark") || sprite.equals("bolt")) {
+            k = 0.75 + 0.5 * rnd(i + (int) (now * 14), 21);
+            y += 0.04 * Math.sin(now * 17 + i * 2);
+        } else if (sprite.equals("star") || sprite.equals("gem") || sprite.equals("dot")) {
+            k = 0.8 + 0.5 * Math.pow(Math.abs(Math.sin(now * 3 + i * 1.7)), 3);
+        } else if (sprite.equals("heart")) {
+            k = 1 + 0.3 * Math.pow(Math.abs(Math.sin(now * 4 + i * 0.4)), 6);
+        }
+        out.put(sprite, x, y, z, size * k * f.scale(), f.rgb(style, i));
     }
 
     /** Dauerhafte Effekte um den Spieler. */
@@ -39,7 +49,15 @@ public class Effects {
                 if (m == 6) r = 0.4 + frac(t * 0.6) * 1.4;
                 if (m == 7) { y = frac(rnd(i, 3) + t * 0.35) * 2.4; r = 0.5 + rnd(i, 4) * 0.7; a = rnd(i, 5) * TAU; }
                 if (m == 8) { r = 0.5 + u * 1.2; a = (i % 3) * TAU / 3 + u * 4 + t * 1.5; y = 0.3; }
-                put(out, f, style, i, Math.cos(a) * r, y, Math.sin(a) * r, 0.2);
+                r *= 1 + 0.08 * Math.sin(t * 3);
+                put(out, f, style, i, Math.cos(a) * r, y, Math.sin(a) * r, 0.22);
+                for (int g = 1; g <= 3; g++) {
+                    put(out, f, style, i, Math.cos(a - g * 0.07) * r, y - g * 0.02, Math.sin(a - g * 0.07) * r, 0.2 - g * 0.045);
+                }
+                if (i % 3 == 0) {
+                    double life = frac(t * 0.7 + rnd(i, 12));
+                    put(out, f, style, i, Math.cos(a) * r, y + life * 1.3, Math.sin(a) * r, 0.14 * (1 - life));
+                }
             }
         } else if (f == Fx.PARTICLES) {
             for (int i = 0; i < 18; i++) {
@@ -57,7 +75,8 @@ public class Effects {
                     x += Math.sin(t * 1.3 + i) * 0.4; y = 0.4 + rnd(i, 4) * 2 + Math.sin(t + i * 2) * 0.3; z += Math.cos(t + i) * 0.4;
                     s = 0.1 + 0.12 * Math.abs(Math.sin(t * 2 + i));
                 }
-                put(out, f, style, i, x, y, z, s);
+                put(out, f, style, i, x, y, z, s * 1.15);
+                put(out, f, style, i, x - 0.06 * Math.sin(t * 2 + i), y - 0.1, z - 0.06 * Math.cos(t * 2 + i), s * 0.6);
             }
         } else if (f == Fx.COSMETIC) {
             cosmetic(style, m, t, out);
@@ -68,18 +87,27 @@ public class Effects {
         Fx f = Fx.COSMETIC;
         if (m == 0 || m == 1) {
             for (int i = 0; i < 16; i++) {
-                double a = i / 16.0 * TAU + t * 0.8;
-                put(out, f, style, i, Math.cos(a) * 0.38, 2.15 + (m == 1 && i % 2 == 0 ? 0.18 : 0), Math.sin(a) * 0.38, 0.13);
+                double a = i / 16.0 * TAU + t * 1.6, bob = Math.sin(t * 2) * 0.06;
+                if (i % 4 == 0) {
+                    double life = frac(t + i / 16.0);
+                    put(out, f, style, i, Math.cos(a) * 0.38, 2.15 + bob - life * 0.5, Math.sin(a) * 0.38, 0.09 * (1 - life));
+                }
+                put(out, f, style, i, Math.cos(a) * 0.38, 2.15 + bob + (m == 1 && i % 2 == 0 ? 0.18 : 0), Math.sin(a) * 0.38, 0.13);
             }
         } else if (m >= 2 && m <= 4) {
-            double flap = Math.sin(t * 2.5) * 0.25;
+            double flap = Math.sin(t * 5) * 0.6;
             for (int side = -1; side <= 1; side += 2) {
                 for (int i = 1; i <= 11; i++) {
                     for (int k = 0; k < 4; k++) {
                         double out1 = i * 0.11, up = 1.25 + Math.sin(i * 0.27) * 0.75 - k * 0.17;
                         if (m == 3) up = 1.35 + Math.sin(i * 0.3) * 0.65 - k * (i % 4 == 0 ? 0.24 : 0.1);
                         if (m == 4) up = 1.15 + Math.sin(i * 0.28) * (k - 1.5) * 0.55;
-                        put(out, f, style, i + k, side * (0.15 + out1), up, -0.3 - out1 * (0.25 + flap), 0.17);
+                        double lift = Math.sin(t * 5 - i * 0.25) * 0.035 * i;
+                        put(out, f, style, i + k, side * (0.15 + out1), up + lift, -0.3 - out1 * (0.25 + flap), 0.17);
+                        if (k == 3 && i % 3 == 0) {
+                            double life = frac(t * 0.8 + rnd(i, 13));
+                            put(out, f, style, i, side * (0.15 + out1), up + lift - life, -0.35 - out1 * 0.25, 0.1 * (1 - life));
+                        }
                     }
                 }
             }
@@ -122,6 +150,10 @@ public class Effects {
             double z = frac(rnd(i, 2) - oz / (radius * 2)) * radius * 2 - radius;
             double y = frac(rnd(i, 3) - t * fall / height) * height - 1;
             if (m == 3) { x += Math.sin(t * 0.8 + i) * 0.6; y += Math.sin(t + i * 3) * 0.3; }
+            if (m == 0 || m == 2) x += Math.sin(t * 0.6 + y * 0.5) * 0.7;
+            if (m == 1 && y < 0.4) {
+                for (int side = -1; side <= 1; side += 2) put(out, f, style, i, x + side * (0.4 - y) * 0.3, 0.15, z, 0.1);
+            }
             double size = f.sprite(style).equals("smoke") ? 1.4 : m == 1 ? 0.45 : 0.18;
             put(out, f, style, i, x, y, z, size);
         }
@@ -129,6 +161,18 @@ public class Effects {
 
     /** Einmalige Effekte (Sprung, Kill), p von 0 bis 1. */
     public static void burst(Fx f, int style, double p, Sink out) {
+        double first = 1 - Math.pow(1 - p, 3);
+        wave(f, style, first, 1, out);
+        if (p > 0.18) wave(f, style, 1 - Math.pow(1 - (p - 0.18) / 0.82, 3), 0.65, out);
+        if (p < 0.2) put(out, f, style, 0, 0, 1, 0, (f == Fx.KILL ? 3.5 : 1.6) * Math.sin(p / 0.2 * Math.PI));
+        for (int i = 0; i < 20; i++) {
+            double a = rnd(i, 14) * TAU, speed = 0.6 + rnd(i, 15) * 1.8;
+            double y = 0.5 + p * (2 + rnd(i, 16) * 3) - p * p * 4;
+            put(out, f, style, i, Math.cos(a) * speed * p, Math.max(0.05, y), Math.sin(a) * speed * p, 0.14 * (1 - p));
+        }
+    }
+
+    private static void wave(Fx f, int style, double p, double strength, Sink out) {
         int m = f.motion(style);
         double big = f == Fx.KILL ? 1.6 : 1;
         double fade = 1 - p * p;
@@ -149,7 +193,7 @@ public class Effects {
                 y = 1.3 + (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 14.0 * (0.4 + p);
                 z = 0;
             }
-            put(out, f, style, i, x * big, y, z * big, (m == 6 ? 0.45 : 0.28) * fade * big);
+            put(out, f, style, i, x * big, y, z * big, (m == 6 ? 0.45 : 0.28) * fade * big * strength);
         }
     }
 
@@ -162,6 +206,9 @@ public class Effects {
         if (m == 2) { x = (rnd(i, 1) - 0.5) * 0.4; y = 0.4 + p * 1.4; }
         if (m == 3) put(out, f, style, i, 0, 1.2, 0, s);
         if (m == 4) { x = Math.cos(i * 0.7) * 0.45; y = 0.8 + Math.sin(i * 0.7) * 0.45; }
-        put(out, f, style, i, x, y, z, s);
+        x += Math.sin(p * 9 + i) * 0.12 * p;
+        y += Math.sin(p * 6 + i * 2) * 0.15;
+        put(out, f, style, i, x, y, z, s * 1.2);
+        put(out, f, style, i, x + (rnd(i, 17) - 0.5) * p, y + p * 0.5 * rnd(i, 18), z + (rnd(i, 19) - 0.5) * p, s * 0.5);
     }
 }
